@@ -1,66 +1,53 @@
+"""Flask application factory and route registration."""
 import os
-import sys
 
-# Add backend directory to path
-sys.path.insert(0, os.path.dirname(__file__))
+from flask import Flask, jsonify, send_from_directory
 
-from flask import Flask, send_from_directory
-from models import init_db, seed_data
-from routes import api
+from backend.config.db import test_connection
+from backend.routes.auth_routes import auth_bp
+from backend.routes.prediction_routes import prediction_bp
+from backend.routes.product_routes import product_bp
+from backend.routes.report_routes import report_bp
+from backend.routes.transaction_routes import transaction_bp
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FRONTEND_DIR = os.path.join(BASE_DIR, 'frontend')
-STATIC_DIR = os.path.join(FRONTEND_DIR, 'static')
 
-app = Flask(__name__,
-            static_folder=STATIC_DIR,
-            static_url_path='/static')
+def create_app() -> Flask:
+    """Create and configure the Flask app."""
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    frontend_pages = os.path.join(base_dir, "frontend", "pages")
+    frontend_assets = os.path.join(base_dir, "frontend", "assets")
 
-app.secret_key = 'inventory-mgmt-secret-key-2024'
-app.config['SESSION_TYPE'] = 'filesystem'
-app.config['PERMANENT_SESSION_LIFETIME'] = 86400  # 24 hours
+    app = Flask(
+        __name__,
+        static_folder=frontend_assets,
+        static_url_path="/assets",
+    )
+    app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "stocksense-dev-secret")
 
-app.register_blueprint(api, url_prefix='/api')
+    app.register_blueprint(auth_bp, url_prefix="/api")
+    app.register_blueprint(product_bp, url_prefix="/api")
+    app.register_blueprint(transaction_bp, url_prefix="/api")
+    app.register_blueprint(report_bp, url_prefix="/api")
+    app.register_blueprint(prediction_bp, url_prefix="/api")
 
-# ── Serve frontend pages ────────────────────────────────────────
-@app.route('/')
-@app.route('/login')
-def serve_login():
-    return send_from_directory(FRONTEND_DIR, 'login.html')
+    @app.get("/")
+    def root_page():
+        return send_from_directory(frontend_pages, "login.html")
 
-@app.route('/dashboard')
-def serve_dashboard():
-    return send_from_directory(FRONTEND_DIR, 'dashboard.html')
+    @app.get("/pages/<path:filename>")
+    def serve_pages(filename):
+        return send_from_directory(frontend_pages, filename)
 
-@app.route('/products')
-def serve_products():
-    return send_from_directory(FRONTEND_DIR, 'products.html')
+    @app.get("/api/health")
+    def health_check():
+        ok, message = test_connection()
+        status = 200 if ok else 500
+        return jsonify({"ok": ok, "message": message}), status
 
-@app.route('/sales')
-def serve_sales():
-    return send_from_directory(FRONTEND_DIR, 'sales.html')
+    return app
 
-@app.route('/suppliers')
-def serve_suppliers():
-    return send_from_directory(FRONTEND_DIR, 'suppliers.html')
 
-@app.route('/inventory')
-def serve_inventory():
-    return send_from_directory(FRONTEND_DIR, 'inventory.html')
+app = create_app()
 
-@app.route('/reports')
-def serve_reports():
-    return send_from_directory(FRONTEND_DIR, 'reports.html')
-
-@app.route('/predict')
-def serve_predict():
-    return send_from_directory(FRONTEND_DIR, 'predict.html')
-
-if __name__ == '__main__':
-    os.makedirs(os.path.join(BASE_DIR, 'database'), exist_ok=True)
-    init_db()
-    seed_data()
-    print("\n🚀 Inventory Management System Running!")
-    print("📌 URL: http://localhost:5000")
-    print("🔐 Login: admin / admin123\n")
-    app.run(debug=True, port=5000)
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.getenv("PORT", "5000")), debug=True)

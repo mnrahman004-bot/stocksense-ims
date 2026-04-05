@@ -1,0 +1,18 @@
+/* Core UI styles for StockSense IMS pages. */
+body {
+  background: #f4f6f9;
+}
+
+.navbar-brand {
+  font-weight: 700;
+}
+
+.card-metric .metric-value {
+  font-size: 1.8rem;
+  font-weight: 700;
+}
+
+.table-wrapper {
+  max-height: 420px;
+  overflow-y: auto;
+}
